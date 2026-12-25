@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Drone Show</title>
+<style>
+  html,body{margin:0;height:100%;background:#040a1c;overflow:hidden;font-family:system-ui,sans-serif}
+  canvas{display:block}
+  #bar{position:fixed;bottom:14px;left:0;right:0;display:flex;gap:10px;justify-content:center}
+  button,label{background:#171a2e;color:#fff;border:1px solid #3a3f66;border-radius:24px;padding:10px 18px;font-size:14px;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar">
+  <label>Photo chuno<input id="file" type="file" accept="image/*" hidden></label>
+  <button id="replay">Dobara chalao</button>
+</div>
+<script>
+const PHOTO = 'personal36.png';
+const N = 5000;                       // drones; laptop atke to 3000
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let W, H, photo = null, scenes = [], start = 0;
+const drones = Array.from({length: N}, () => ({a: Math.random()*7, d: Math.random()}));
+const snow = Array.from({length: 250}, () => ({x: Math.random(), y: Math.random(), r: 1 + Math.random()*2.5}));
+
+// kisi bhi drawing ko N drone-points me badlo
+function sample(paint, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); paint(x);
+  const p = x.getImageData(0, 0, w, h).data, list = [];
+  for (let i = 0; i < w*h; i++)
+    if (p[i*4+3] > 128) list.push([i % w, Math.floor(i/w), `rgb(${p[i*4]},${p[i*4+1]},${p[i*4+2]})`]);
+  const s = Math.min(W*.92/w, H*.78/h), ox = (W - w*s)/2, oy = (H - h*s)/2 - 20;
+  return Array.from({length: N}, (_, i) => {
+    const q = list[Math.floor(i*list.length/N)];
+    return [ox + q[0]*s, oy + q[1]*s, q[2], s];
+  });
+}
+
+function tree(x) {
+  x.fillStyle = '#8b5a2b'; x.fillRect(90, 190, 20, 30);
+  x.fillStyle = '#1fbf63';
+  for (const [top, base, half] of [[25,90,45], [60,140,65], [105,195,85]]) {
+    x.beginPath(); x.moveTo(100, top); x.lineTo(100+half, base); x.lineTo(100-half, base); x.fill();
+  }
+  [[100,60],[80,80],[118,105],[70,128],[100,125],[135,135],[60,178],[95,165],[128,180],[145,188]].forEach(([a,b], i) => {
+    x.fillStyle = ['#ff3355','#ffd23f','#4dd2ff'][i%3]; x.beginPath(); x.arc(a, b, 6, 0, 7); x.fill();
+  });
+  x.fillStyle = '#ffe066'; x.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = i*Math.PI/5 - Math.PI/2, r = i%2 ? 8 : 20;
+    x.lineTo(100 + r*Math.cos(a), 24 + r*Math.sin(a));
+  }
+  x.fill();
+}
+
+function words(x) {
+  x.textAlign = 'center'; x.font = 'bold 66px sans-serif';
+  x.fillStyle = '#ff3355'; x.fillText('MERRY', 200, 75);
+  x.fillStyle = '#3ddc84'; x.font = 'bold 54px sans-serif'; x.fillText('CHRISTMAS', 200, 140);
+}
+
+function heart(x) {
+  x.fillStyle = '#ff5f9e'; x.beginPath(); x.moveTo(100, 170);
+  x.bezierCurveTo(-30, 80, 40, -10, 100, 50); x.bezierCurveTo(160, -10, 230, 80, 100, 170); x.fill();
+}
+
+function build() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W*dpr; cv.height = H*dpr; cv.style.width = W+'px'; cv.style.height = H+'px';
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let last;
+  if (photo) {
+    const ratio = photo.width/photo.height;
+    const w = Math.round(Math.sqrt(N*ratio)), h = Math.round(w/ratio);
+    last = sample(x => x.drawImage(photo, 0, 0, w, h), w, h);
+  } else last = sample(tree, 200, 225);
+  scenes = [sample(tree, 200, 225), sample(words, 400, 160), sample(heart, 200, 180), last];
+}
+
+const ease = t => t<0 ? 0 : t>1 ? 1 : t*t*(3-2*t);
+const mix = (a, b, k) => a + (b-a)*k;
+const TIMES = [0, 7, 13, 19], END = 34;
+
+// patakhe: har 0.7 sec me ek naya
+function crackers(t) {
+  const colors = ['#ff3355','#ffd23f','#4dd2ff','#3ddc84','#ff7ad9'];
+  for (let j = 0; j < 3; j++) {
+    const id = Math.floor(t/.7) - j, age = t - id*.7;
+    const rnd = m => Math.abs(Math.sin(id*m)*43758.5) % 1;
+    const cx = W*(.08 + .84*rnd(12.9)), cy = H*(.08 + .35*rnd(78.2));
+    g.fillStyle = colors[id%5];
+    g.globalAlpha = Math.max(0, 1 - age/2);
+    for (let i = 0; i < 60; i++) {
+      const a = i*Math.PI/30, r = (i%2 ? 1 : .6) * Math.min(W,H)*.18 * (1 - Math.exp(-age*3));
+      g.fillRect(cx + Math.cos(a)*r, cy + Math.sin(a)*r + age*age*18, 3, 3);
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+function frame(now) {
+  const t = (Math.max(0, now - start)/1000) % END;   // t kabhi negative na ho
+  g.fillStyle = '#040a1c'; g.fillRect(0, 0, W, H);
+  const n = TIMES.filter(v => t >= v).length - 1;
+  const since = t - TIMES[n], far = (W+H)*.7;
+
+  drones.forEach((d, i) => {
+    const [tx, ty, color, s] = scenes[n][i];
+    const from = n ? scenes[n-1][i] : [W/2 + Math.cos(d.a)*far, H/2 + Math.sin(d.a)*far];
+    const k = ease((since - d.d)/3), wind = Math.sin(k*Math.PI)*50 + .5;
+    const x = mix(from[0], tx, k) + Math.sin(d.a*9 + t*2)*wind;
+    const y = mix(from[1], ty, k) + Math.cos(d.a*9 + t*2)*wind;
+    g.fillStyle = color;
+    if (n === 3) {                                   // pankhudi
+      g.beginPath(); g.ellipse(x, y, Math.max(1.2, s*.65), Math.max(.8, s*.45), d.a, 0, 7); g.fill();
+    } else g.fillRect(x-1.5, y-1.5, 3, 3);
+  });
+
+  if (t > 4) crackers(now/1000);
+
+  g.fillStyle = '#fff';                              // barf
+  for (const f of snow) {
+    const x = (f.x*W + Math.sin(t + f.y*20)*20 + W) % W;
+    const y = (f.y*H + (now/1000)*f.r*18) % H;
+    g.beginPath(); g.arc(x, y, f.r, 0, 7); g.fill();
+  }
+  requestAnimationFrame(frame);
+}
+
+function load(src) {
+  const img = new Image();
+  img.onload = () => {
+    const old = photo; photo = img;
+    try { build(); } catch (e) { photo = old; build(); }
+  };
+  img.src = src;
+}
+document.getElementById('file').onchange = e => {
+  const f = e.target.files[0];
+  if (f) { load(URL.createObjectURL(f)); start = performance.now(); }
+};
+document.getElementById('replay').onclick = () => start = performance.now();
+addEventListener('resize', build);
+build(); start = performance.now(); requestAnimationFrame(frame); load(PHOTO);
+</script>
+</body>
+</html>
