@@ -7,7 +7,7 @@
 <style>
   html,body{margin:0;height:100%;background:#040a1c;overflow:hidden;font-family:system-ui,sans-serif}
   canvas{display:block}
-  #bar{position:fixed;bottom:14px;left:0;right:0;display:flex;gap:10px;justify-content:center}
+  #bar{position:fixed;bottom:14px;left:0;right:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
   button,label{background:#171a2e;color:#fff;border:1px solid #3a3f66;border-radius:24px;padding:10px 18px;font-size:14px;cursor:pointer}
 </style>
 </head>
@@ -16,6 +16,7 @@
 <div id="bar">
   <label>Photo chuno<input id="file" type="file" accept="image/*" hidden></label>
   <button id="replay">Dobara chalao</button>
+  <button id="music">🎵 Gaana</button>
 </div>
 <script>
 const PHOTO = 'personal36.png';
@@ -67,6 +68,12 @@ function heart(x) {
   x.bezierCurveTo(-30, 80, 40, -10, 100, 50); x.bezierCurveTo(160, -10, 230, 80, 100, 170); x.fill();
 }
 
+// tree aur uske niche wish
+function treeWish(x) {
+  x.save(); x.translate(100, 0); tree(x); x.restore();
+  x.save(); x.translate(0, 230); words(x); x.restore();
+}
+
 function build() {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
@@ -77,13 +84,13 @@ function build() {
     const ratio = photo.width/photo.height;
     const w = Math.round(Math.sqrt(N*ratio)), h = Math.round(w/ratio);
     last = sample(x => x.drawImage(photo, 0, 0, w, h), w, h);
-  } else last = sample(tree, 200, 225);
-  scenes = [sample(tree, 200, 225), sample(words, 400, 160), sample(heart, 200, 180), last];
+  } else last = sample(treeWish, 400, 385);
+  scenes = [sample(treeWish, 400, 385), sample(heart, 200, 180), last];
 }
 
 const ease = t => t<0 ? 0 : t>1 ? 1 : t*t*(3-2*t);
 const mix = (a, b, k) => a + (b-a)*k;
-const TIMES = [0, 7, 13, 19], END = 34;
+const TIMES = [0, 6, 12], END = 24;          // har scene: 2 sec banna, 4 sec rukna
 
 // patakhe: har 0.7 sec me ek naya
 function crackers(t) {
@@ -111,24 +118,24 @@ function frame(now) {
   drones.forEach((d, i) => {
     const [tx, ty, color, s] = scenes[n][i];
     const from = n ? scenes[n-1][i] : [W/2 + Math.cos(d.a)*far, H/2 + Math.sin(d.a)*far];
-    const k = ease((since - d.d)/3), wind = Math.sin(k*Math.PI)*50 + .5;
+    const k = ease((since - d.d*.5)/1.5), wind = Math.sin(k*Math.PI)*50 + .5;
     const x = mix(from[0], tx, k) + Math.sin(d.a*9 + t*2)*wind;
     const y = mix(from[1], ty, k) + Math.cos(d.a*9 + t*2)*wind;
     g.fillStyle = color;
-    if (n === 3) {                                   // pankhudi
+    if (n === 2) {                                   // pankhudi
       g.beginPath(); g.ellipse(x, y, Math.max(1.2, s*.65), Math.max(.8, s*.45), d.a, 0, 7); g.fill();
     } else g.fillRect(x-1.5, y-1.5, 3, 3);
   });
 
-  if (n === 3 && photo) {                            // asli photo dheere-dheere saaf
+  if (n === 2 && photo) {                            // asli photo dheere-dheere saaf
     const r = photo.width/photo.height;
     const bw = Math.min(W*.92, H*.78*r), bh = bw/r;
-    g.globalAlpha = ease((since - 4)/3);
+    g.globalAlpha = ease((since - 2.5)/1);
     g.drawImage(photo, (W-bw)/2, (H-bh)/2 - 20, bw, bh);
     g.globalAlpha = 1;
   }
 
-  if (t > 4) crackers(now/1000);
+  if (t > 2) crackers(now/1000);
 
   g.fillStyle = '#fff';                              // barf
   for (const f of snow) {
@@ -154,6 +161,30 @@ document.getElementById('file').onchange = e => {
 document.getElementById('replay').onclick = () => start = performance.now();
 addEventListener('resize', build);
 build(); start = performance.now(); requestAnimationFrame(frame); load(PHOTO);
+
+// gaana: Jingle Bells (purani public domain dhun), bina kisi mp3 file ke
+const FREQ = {C: 523.25, D: 587.33, E: 659.25, F: 698.46, G: 783.99};
+const SONG = 'E E E2 E E E2 E G C D E4 F F F F F E E E E D D E D2 G2 E E E2 E E E2 E G C D E4 F F F F F E E E G G F D C4';
+let ac;
+function playSong() {
+  let at = ac.currentTime + .1;
+  for (const note of SONG.split(' ')) {
+    const len = (+note[1] || 1) * .22;
+    const o = ac.createOscillator(), v = ac.createGain();
+    o.type = 'triangle'; o.frequency.value = FREQ[note[0]];
+    v.gain.setValueAtTime(.2, at);
+    v.gain.exponentialRampToValueAtTime(.001, at + len);
+    o.connect(v).connect(ac.destination); o.start(at); o.stop(at + len);
+    at += len;
+  }
+  const next = () => ac.currentTime < at - .2 ? setTimeout(next, 100) : playSong();
+  next();
+}
+// browser pehle tap ke bina awaaz nahi chalne deta
+addEventListener('click', e => {
+  if (!ac) { ac = new AudioContext(); ac.resume(); playSong(); }
+  else if (e.target.id === 'music') ac.state === 'running' ? ac.suspend() : ac.resume();
+});
 </script>
 </body>
 </html>
